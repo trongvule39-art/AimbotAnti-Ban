@@ -1,0 +1,232 @@
+-- [[ 1. HỆ THỐNG PHÒNG THỦ KHỞI TẠO (ANTI-DETECTION) ]] --
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+-- Đổi tên Menu ngẫu nhiên để bypass quét từ khóa của game
+local RandomMenuName = "UI_" .. tostring(math.random(100000, 999999))
+
+if CoreGui:FindFirstChild(RandomMenuName) then CoreGui[RandomMenuName]:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = RandomMenuName
+ScreenGui.Parent = CoreGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 320, 0, 320)
+MainFrame.Position = UDim2.new(0.5, -160, 0.4, -160)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 20)
+MainFrame.Active = true
+MainFrame.Draggable = true 
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 10)
+UICorner.Parent = MainFrame
+
+local Header = Instance.new("TextLabel")
+Header.Size = UDim2.new(1, 0, 0, 45)
+Header.BackgroundColor3 = Color3.fromRGB(28, 30, 28)
+Header.Text = "  TrongVu Hub — Name ESP Edition"
+Header.TextColor3 = Color3.fromRGB(150, 200, 150)
+Header.Font = Enum.Font.GothamBold
+Header.TextSize = 14
+Header.TextXAlignment = Enum.TextXAlignment.Left
+Header.Parent = MainFrame
+
+local Container = Instance.new("Frame")
+Container.Size = UDim2.new(1, -30, 1, -70)
+Container.Position = UDim2.new(0, 15, 0, 60)
+Container.BackgroundTransparency = 1
+Container.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 12)
+UIListLayout.Parent = Container
+
+-- [[ 2. BIẾN CẤU HÌNH LEGIT AN TOÀN ]] --
+local AimbotEnabled = false
+local EspEnabled = false
+local FovRadius = 80 
+local Smoothness = 0.25 
+
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 1
+FOVCircle.Color = Color3.fromRGB(150, 200, 150)
+FOVCircle.Filled = false
+FOVCircle.Transparency = 0.4
+FOVCircle.Visible = false
+
+RunService.RenderStepped:Connect(function()
+    local Mouse = LocalPlayer:GetMouse()
+    if Mouse then FOVCircle.Position = Vector2.new(Mouse.X, Mouse.Y + 36) end
+    FOVCircle.Radius = FovRadius
+end)
+
+-- [[ 3. KIỂM TRA ĐƯỜNG ĐẠN THỰC (WALL CHECK) ]] --
+local function checkWall(targetPart)
+    local char = LocalPlayer.Character
+    if not char then return false end
+    
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterDescendantsInstances = {char, targetPart.Parent}
+    raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+
+    local raycastResult = workspace:Raycast(Camera.CFrame.Position, targetPart.Position - Camera.CFrame.Position, raycastParams)
+    return raycastResult == nil 
+end
+
+-- [[ 4. THU THẬP MỤC TIÊU HỢP LỆ ]] --
+local function getSafeTarget()
+    local closestPlayer = nil
+    local shortestDistance = FovRadius
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+            
+            local pos, onScreen = Camera:WorldToViewportPoint(player.Character.Head.Position)
+            
+            if onScreen then
+                local Mouse = LocalPlayer:GetMouse()
+                local distance = (Vector2.new(pos.X, pos.Y) - Vector2.new(Mouse.X, Mouse.Y)).Magnitude
+                
+                if distance < shortestDistance and checkWall(player.Character.Head) then
+                    shortestDistance = distance
+                    closestPlayer = player
+                end
+            end
+        end
+    end
+    return closestPlayer
+end
+
+RunService.RenderStepped:Connect(function()
+    if AimbotEnabled then
+        local target = getSafeTarget()
+        if target and target.Character and target.Character:FindFirstChild("Head") then
+            local TargetCFrame = CFrame.new(Camera.CFrame.Position, target.Character.Head.Position)
+            Camera.CFrame = Camera.CFrame:Lerp(TargetCFrame, Smoothness)
+        end
+    end
+end)
+
+-- [[ 5. HỆ THỐNG ESP (CHAMS + HIỂN THỊ TÊN XUYÊN TƯỜNG) ]] --
+local function createNameESP(player)
+    if player == LocalPlayer or not player.Character then return end
+    
+    local head = player.Character:WaitForChild("Head", 5)
+    if not head then return end
+    
+    -- Tránh tạo trùng lặp thẻ tên
+    if head:FindFirstChild("TrongVu_NameESP") then return end
+    
+    -- Tạo thẻ Billboard để chữ lơ lửng trên đầu đối thủ
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "TrongVu_NameESP"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 150, 0, 30)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0) -- Độ cao chữ trên đầu đối thủ
+    billboard.AlwaysOnTop = true -- BẮT BUỘC TRUE ĐỂ THẤY XUYÊN TƯỜNG
+    
+    -- Tạo dòng chữ hiển thị tên
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = player.Name
+    label.TextColor3 = Color3.fromRGB(0, 255, 150) -- Màu xanh Mint dạ quang cực kỳ sáng và dễ nhìn
+    label.TextStrokeTransparency = 0 -- Tạo viền đen cho chữ để đứng ở chỗ sáng vẫn đọc được tên
+    label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 12
+    label.Parent = billboard
+    
+    billboard.Parent = head
+end
+
+local function removeNameESP(player)
+    if player.Character and player.Character:FindFirstChild("Head") then
+        local head = player.Character.Head
+        if head:FindFirstChild("TrongVu_NameESP") then
+            head["TrongVu_NameESP"]:Destroy()
+        end
+    end
+end
+
+-- Vòng lặp đồng bộ ESP Chams màu và ESP Tên liên tục
+RunService.RenderStepped:Connect(function()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local highlight = player.Character:FindFirstChild("SafeHighlight")
+            
+            if EspEnabled then
+                -- 1. Hiện màu cơ thể (Chams)
+                if not highlight then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "SafeHighlight"
+                    hl.FillColor = Color3.fromRGB(150, 200, 150)
+                    hl.FillTransparency = 0.7
+                    hl.OutlineTransparency = 1 
+                    hl.Parent = player.Character
+                end
+                -- 2. Hiện tên trên đầu
+                createNameESP(player)
+            else
+                -- Tắt hết nếu bỏ chọn bật ESP
+                if highlight then highlight:Destroy() end
+                removeNameESP(player)
+            end
+        end
+    end
+end)
+
+-- Xử lý dọn dẹp khi người chơi hồi sinh hoặc thoát game để ko bị rác bộ nhớ
+Players.PlayerRemoving:Connect(removeNameESP)
+
+-- [[ 6. HÀM TẠO GIAO DIỆN NÚT BẤM ]] --
+local function createToggle(name, callback)
+    local state = false
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 45)
+    button.BackgroundColor3 = Color3.fromRGB(40, 45, 40)
+    button.Text = name .. " : [ TẮT ]"
+    button.TextColor3 = Color3.fromRGB(200, 200, 200)
+    button.Font = Enum.Font.GothamMedium
+    button.TextSize = 13
+    button.Parent = Container
+    
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = button
+    
+    button.MouseButton1Click:Connect(function()
+        state = not state
+        button.BackgroundColor3 = state and Color3.fromRGB(50, 100, 50) or Color3.fromRGB(40, 45, 40)
+        button.Text = name .. (state and " : [ BẬT ]" or " : [ TẮT ]")
+        callback(state)
+    end)
+end
+
+createToggle("Aimbot An Toàn (Mượt + Check Tường)", function(Value)
+    AimbotEnabled = Value
+    FOVCircle.Visible = Value
+end)
+
+createToggle("Bật ESP Cơ Thể + Tên Người Chơi", function(Value)
+    EspEnabled = Value
+    -- Nếu tắt, chủ động quét xóa sạch thẻ tên ngay lập tức
+    if not Value then
+        for _, player in pairs(Players:GetPlayers()) do
+            removeNameESP(player)
+        end
+    end
+end)
+
+-- Bấm phím M để ẩn/hiện menu
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if not gpe and input.KeyCode == Enum.KeyCode.M then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
